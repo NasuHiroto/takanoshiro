@@ -1,0 +1,85 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><title>鷹ノ城　戦国兵站絵巻</title><meta name="theme-color" content="#101e20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="鷹ノ城"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./crest.png"><link rel="apple-touch-icon" href="./crest.png"><style id="gate-css">html{color-scheme:dark;background:#0d1a1c;color:#eee4cf}body{margin:0}#gate{position:fixed;inset:0;text-align:center;display:grid;place-content:center;justify-items:center;padding:21px;background:radial-gradient(ellipse,#243632,#081113);font:16px/1.8 system-ui}#gate h1{font:700 54px/1.2 "Hiragino Mincho ProN",serif;color:#ffdaa0;margin:18px;letter-spacing:.11em}#gate p{max-width:420px}#gate img{width:88px;border-radius:20px}#gate input,#gate button{display:block;margin:12px auto;box-sizing:border-box;border:1px solid #cb9d5d;background:#112426;padding:14px;color:#fff5da;border-radius:4px;font-size:17px;width:min(348px,84vw)}#gate button{background:#972e1c;cursor:pointer}</style></head><body><main id="gate"><img src="./crest.png" alt=""><h1>鷹ノ城</h1><p id="progress">準備しています…</p><form id="gate-form" hidden><input id="seal-code" placeholder="初回リンクを貼り付け" type="password" autocapitalize="none" autocomplete="off" spellcheck="false"><button type="submit">城を開く</button></form></main><script>// Public GitHub Pages entry. Only the encrypted edition is deployed.
+async function openGate(){
+ const tokenName='takanoshiro1.pass',passField=document.querySelector('#seal-code'),form=document.querySelector('#gate-form')
+ const status=document.querySelector('#progress'),statusText=t=>{status.textContent=t}
+ const base=new URL('.',location.href)
+ const build='a837ab28ebfc'
+ let saved,auto=''
+ try{saved=localStorage.getItem(tokenName)}catch{}
+ const keyPart=s=>s.trim().split('#').pop().replace(/^key=/,'')
+ const decode=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(t.length/4)*4,'=')),c=>c.charCodeAt(0))
+ const valid=t=>/^[A-Za-z0-9_-]{43}$/.test(t||'')
+ const tk=keyPart(location.hash)
+ let token=valid(tk)?tk:saved
+ const bytes=async()=>{
+  let res=await fetch(new URL('edition-'+build+'.bin',base),{cache:'force-cache'})
+  if(!res.ok)throw Error('接続を確認して再読み込みしてください。')
+  return new Uint8Array(await res.arrayBuffer())
+ }
+ let opened=false,busy=false
+ async function start(code){
+  if(!valid(code)||opened||busy)return
+  busy=true
+  form.hidden=true;statusText('戦場を広げています…')
+  let received=false
+  try{
+   const sealed=await bytes()
+   if(!crypto.subtle)throw Error()
+   let key=await crypto.subtle.importKey('raw',decode(code),'AES-GCM',false,['decrypt'])
+   received=true
+   const bundle=await crypto.subtle.decrypt({name:'AES-GCM',iv:sealed.slice(0,12)},key,sealed.slice(12))
+   const n=new DataView(bundle).getUint32(0,true)
+   const list=JSON.parse(new TextDecoder().decode(new Uint8Array(bundle,4,n)))
+   let index=4+n,files={}
+   for(let [name,mime,len]of list){
+    files[name]=new Blob([new Uint8Array(bundle,index,len)],{type:mime})
+    index+=len
+   }
+   try{localStorage.setItem(tokenName,code)}catch{}
+   if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+   opened=true
+   const media={}
+   for(let f in files)if(/\.(webp|mp3)$/.test(f))media[f]=URL.createObjectURL(files[f])
+   window.__takaMedia=media;window.__takaBuild=build
+   installOffline(build)
+   let style=document.createElement('style')
+   style.textContent=await files['style.css'].text()
+   document.head.append(style);document.querySelector('#gate-css').remove()
+   document.body.innerHTML=await files['body.html'].text()
+   const src=URL.createObjectURL(files['game.js']),tag=document.createElement('script')
+   tag.src=src
+   tag.onload=()=>URL.revokeObjectURL(src)
+   tag.onerror=()=>{document.body.textContent='読み込みに失敗しました。通信を確認し、もう一度開いてください。'}
+   document.body.append(tag)
+  }catch(e){
+   form.hidden=false;busy=false
+   statusText(opened?'この端末で読み込めませんでした。':received?'この合鍵は使えません。初回リンクを確認してください。':'通信を確認し、もう一度開いてください。')
+  }
+ }
+ form.addEventListener('submit',e=>{
+  e.preventDefault()
+  const k=keyPart(passField.value);if(!valid(k)){statusText('初回リンクまたは合鍵を入力してください。');return}
+  start(k)
+ })
+ if(valid(token))await start(token)
+ else{form.hidden=false;statusText('初めての端末では、お手元の初回リンクかQRから開いてください。')}
+}
+function installOffline(build){
+ const root=new URL('.',location.href)
+ const script=new URL('sw.js',root)
+ window.__takaRefresh=async()=>{
+  if(!navigator.onLine){alert('通信できるときにお試しください。');return}
+  try{
+   const res=await fetch(new URL('?refresh='+Date.now(),root),{cache:'no-store'})
+   if(!res.ok)throw Error()
+   if((await res.text()).includes("const build='"+build+"'")){alert('この端末は最新の版です。');return}
+   const sw=await navigator.serviceWorker?.getRegistration(root)
+   await sw?.update()
+   location.href=root.href+'?refresh='+Date.now()
+  }catch{alert('更新を確認できませんでした。通信状況をご確認ください。')}
+ }
+ if('serviceWorker' in navigator)navigator.serviceWorker.register(script,{scope:root.href,updateViaCache:'none'}).catch(()=>{})
+}
+openGate()
+
+</script></body></html>
