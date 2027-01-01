@@ -1,4 +1,4 @@
-const token='6cb7ed2807cd',prefix='takanoshiro-home-v1:',bucket=prefix+token
+const token='fbadbb0f3325',prefix='takanoshiro-home-v1:',bucket=prefix+token
 const root=self.registration.scope
 const files=['','index.html','crest.png','manifest.webmanifest','edition-'+token+'.bin']
 const baseOf=f=>new URL(f,root).href
