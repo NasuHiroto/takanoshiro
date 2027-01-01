@@ -1,9 +1,9 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><title>鷹ノ城　戦国兵站絵巻</title><meta name="theme-color" content="#101e20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="鷹ノ城"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./crest.png"><link rel="apple-touch-icon" href="./crest.png"><style id="gate-css">html{color-scheme:dark;background:#0d1a1c;color:#eee4cf}body{margin:0}#gate{position:fixed;inset:0;text-align:center;display:grid;place-content:center;justify-items:center;padding:21px;background:radial-gradient(ellipse,#243632,#081113);font:16px/1.8 system-ui}#gate h1{font:700 54px/1.2 "Hiragino Mincho ProN",serif;color:#ffdaa0;margin:18px;letter-spacing:.11em}#gate p{max-width:420px}#gate img{width:88px;border-radius:20px}#gate input,#gate button{display:block;margin:12px auto;box-sizing:border-box;border:1px solid #cb9d5d;background:#112426;padding:14px;color:#fff5da;border-radius:4px;font-size:17px;width:min(348px,84vw)}#gate button{background:#972e1c;cursor:pointer}</style></head><body><main id="gate"><img src="./crest.png" alt=""><h1>鷹ノ城</h1><p id="progress">準備しています…</p><form id="gate-form" hidden><input id="seal-code" placeholder="初回リンクを貼り付け" type="password" autocapitalize="none" autocomplete="off" spellcheck="false"><button type="submit">城を開く</button></form></main><script>// Public GitHub Pages entry. Only the encrypted edition is deployed.
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><title>鷹ノ城　戦国兵站絵巻</title><meta name="theme-color" content="#101e20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="鷹ノ城"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./crest.png"><link rel="apple-touch-icon" href="./crest.png"><style id="gate-css">html{color-scheme:dark;background:#0d1a1c;color:#eee4cf}body{margin:0}#gate{position:fixed;inset:0;text-align:center;display:grid;place-content:center;justify-items:center;padding:21px;background:radial-gradient(ellipse,#243632,#081113);font:16px/1.8 system-ui}#gate h1{font:700 54px/1.2 "Hiragino Mincho ProN",serif;color:#ffdaa0;margin:18px;letter-spacing:.11em}#gate p{max-width:420px}#gate img{width:88px;border-radius:20px}#gate input,#gate button{display:block;margin:12px auto;box-sizing:border-box;border:1px solid #cb9d5d;background:#112426;padding:14px;color:#fff5da;border-radius:4px;font-size:17px;width:min(348px,84vw)}#gate button{background:#972e1c;cursor:pointer}</style></head><body><main id="gate"><img src="./crest.png" alt=""><h1>鷹ノ城</h1><p id="progress">準備しています…</p><form id="gate-form" hidden><input id="seal-code" placeholder="初回リンクを貼り付け" type="password" autocapitalize="none" autocomplete="off" spellcheck="false"><button type="submit">城を開く</button></form></main><script>// Public GitHub Pages entry. The game and its two films are separate encrypted downloads.
 async function openGate(){
  const tokenName='takanoshiro1.pass',passField=document.querySelector('#seal-code'),form=document.querySelector('#gate-form')
  const status=document.querySelector('#progress'),statusText=t=>{status.textContent=t}
  const base=new URL('.',location.href)
- const build='c19b3ddd75fc'
+ const build='6cb7ed2807cd'
  let saved,auto=''
  try{saved=localStorage.getItem(tokenName)}catch{}
  const keyPart=s=>s.trim().split('#').pop().replace(/^key=/,'')
@@ -41,6 +41,25 @@ async function openGate(){
    const media={}
    for(let f in files)if(/\.(webp|mp3)$/.test(f))media[f]=URL.createObjectURL(files[f])
    window.__takaMedia=media;window.__takaBuild=build
+   const films={"start":"film-3d47978980f7dea1.bin","match":"film-775c2554a0ddb172.bin"}
+   window.__takaFilm=async(id,signal,progress)=>{
+    if(!Object.hasOwn(films,id))throw Error('Unknown film')
+    const data=await new Promise((resolve,reject)=>{
+     const request=new XMLHttpRequest()
+     request.open('GET',new URL(films[id],base))
+     request.responseType='arraybuffer'
+     const fail=()=>reject(Error('Video unavailable'))
+     request.onerror=request.onabort=fail
+     request.onprogress=e=>{if(e.lengthComputable&&e.total)progress(Math.floor(e.loaded/e.total*100))}
+     request.onload=()=>request.status===200?resolve(new Uint8Array(request.response)):fail()
+     const cancel=()=>request.abort()
+     signal.addEventListener('abort',cancel,{once:true})
+     request.onloadend=()=>signal.removeEventListener('abort',cancel)
+     request.send()
+    })
+    const movie=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12))
+    return new Blob([movie],{type:'video/mp4'})
+   }
    installOffline(build)
    let style=document.createElement('style')
    style.textContent=await files['style.css'].text()
