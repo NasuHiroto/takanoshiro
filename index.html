@@ -3,7 +3,7 @@ async function openGate(){
  const tokenName='takanoshiro1.pass',passField=document.querySelector('#seal-code'),form=document.querySelector('#gate-form')
  const status=document.querySelector('#progress'),statusText=t=>{status.textContent=t}
  const base=new URL('.',location.href)
- const build='fbadbb0f3325'
+ const build='bd7adeed7e4b'
  let saved,auto=''
  try{saved=localStorage.getItem(tokenName)}catch{}
  const keyPart=s=>s.trim().split('#').pop().replace(/^key=/,'')
